@@ -27,6 +27,7 @@ import {
   Settings as SettingsIcon,
   Search as SearchIcon,
   TaskAlt as TaskAltIcon,
+  Assessment as AssessmentIcon,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
@@ -62,6 +63,8 @@ export const MainLayout = ({ children }: MainLayoutProps) => {
     { text: "Tasks", icon: <AssignmentIcon />, path: "/tasks", roles: ["ADMIN", "EMPLOYEE"] },
     { text: "Users", icon: <PeopleIcon />, path: "/users", roles: ["ADMIN"] },
     { text: "Departments", icon: <DepartmentIcon />, path: "/departments", roles: ["ADMIN"] },
+    { text: "Reports", icon: <AssessmentIcon />, path: "/reports", roles: ["ADMIN", "EMPLOYEE"] },
+
   ];
 
   const filteredMenuItems = menuItems.filter(item =>
