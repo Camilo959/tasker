@@ -12,7 +12,10 @@ npm test
 | `backend/tests/auth.test.ts` | Acceso, usuarios inactivos, rol vigente y límite de login |
 | `backend/tests/date.test.ts` | Conversión de fechas y filtros |
 | `backend/tests/hours.test.ts` | Atribución de horas, límite diario y fecha de inicio |
+| `backend/tests/password.test.ts` | Cambio y restablecimiento de contraseñas, y cierre de sesiones |
+| `backend/tests/tasks.test.ts` | Reasignación y eliminación de tareas |
 | `frontend/src/utils/date.utils.test.ts` | Presentación de fechas y día actual |
+| `frontend/src/utils/password.utils.test.ts` | Reglas de contraseñas nuevas |
 
 - Se ejecutan con la zona horaria `America/Bogota` (UTC-5), donde un error de conversión cambia el día.
 - No necesitan PostgreSQL ni un archivo `.env`: el cliente de Prisma está simulado. En consecuencia, no comprueban las consultas SQL.

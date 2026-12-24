@@ -13,6 +13,13 @@
 - [Fechas](fase-2/fechas.md)
 - [Pruebas](fase-2/pruebas.md)
 
+## Fase 3: cuentas, tareas y reportes
+
+- [Contraseñas](fase-3/contrasenas.md)
+- [Tareas](fase-3/tareas.md)
+- [Pantallas de reportes](fase-3/reportes.md)
+- [Migración](fase-3/migracion.md)
+
 ## Base de datos
 
 - [Neon](base-de-datos/neon.md)

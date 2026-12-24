@@ -20,7 +20,8 @@ El contador vive en la memoria del proceso: se reinicia con el servidor y no se 
 1. Lee la cabecera `Authorization: Bearer <token>`.
 2. Verifica la firma y la caducidad del token.
 3. Busca al usuario en la base de datos y comprueba que esté activo.
-4. Guarda en `req.user` el identificador y el rol actual.
+4. Comprueba que el token sea posterior al último [cambio de contraseña](../fase-3/contrasenas.md#cierre-de-sesiones).
+5. Guarda en `req.user` el identificador y el rol actual.
 
 El token solo identifica al usuario; el rol y el estado salen de la base de datos. Por eso, desactivar a alguien o cambiar su rol se aplica en su siguiente petición, a cambio de una consulta por clave primaria en cada una.
 
