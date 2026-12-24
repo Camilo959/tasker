@@ -1,5 +1,8 @@
 
 .env
+.env.*
+!.env.example
+!frontend/.env.development
 
 backend/generated/prisma
 
