@@ -12,7 +12,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:deploy:prod": "node --env-file=.env.production node_modules/prisma/build/index.js migrate deploy",
+    "db:seed:prod": "node --env-file=.env.production --import tsx src/scripts/seed.ts"
   },
   "keywords": [],
   "author": "",
