@@ -1,4 +1,4 @@
-import { TaskStatus } from "../../generated/prisma";
+import { Prisma, TaskStatus } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
 
 interface CreateTaskDTO {
@@ -16,6 +16,8 @@ interface UpdateTaskDTO {
   startDate?: Date;
   hoursSpent?: number;
   workDescription?: string;
+  assignedToId?: number;
+  departmentId?: number | null;
 }
 
 interface TaskFilters {
@@ -27,29 +29,20 @@ interface TaskFilters {
   userId: number;
 }
 
+export class TaskHasTimeEntriesError extends Error {
+  constructor() {
+    super("No se puede eliminar una tarea con horas registradas");
+  }
+}
+
 export class TasksService {
   async createTask(data: CreateTaskDTO) {
     const { title, description, assignedToId, requestedById, departmentId } =
       data;
 
-    // Verificar que el usuario asignado existe
-    const assignedUser = await prisma.user.findUnique({
-      where: { id: assignedToId },
-    });
-
-    if (!assignedUser) {
-      throw new Error("Usuario asignado no encontrado");
-    }
-
-    // Verificar que el departamento existe (si se proporciona)
+    await this.assertAssignable(assignedToId);
     if (departmentId) {
-      const department = await prisma.department.findUnique({
-        where: { id: departmentId },
-      });
-
-      if (!department) {
-        throw new Error("Departamento no encontrado");
-      }
+      await this.assertDepartmentExists(departmentId);
     }
 
     return await prisma.task.create({
@@ -97,6 +90,18 @@ export class TasksService {
       delete data.hoursSpent;
     }
 
+    // Solo se comprueba si cambia: una tarea de un usuario ya inactivo se puede
+    // seguir editando.
+    if (
+      data.assignedToId !== undefined &&
+      data.assignedToId !== task.assignedToId
+    ) {
+      await this.assertAssignable(data.assignedToId);
+    }
+    if (data.departmentId != null && data.departmentId !== task.departmentId) {
+      await this.assertDepartmentExists(data.departmentId);
+    }
+
     // La fecha de inicio se fija la primera vez que la tarea deja de estar pendiente
     const isStarting =
       !task.startDate && data.status !== undefined && data.status !== "PENDING";
@@ -109,6 +114,9 @@ export class TasksService {
         status: data.status,
         startDate: data.startDate ?? (isStarting ? new Date() : undefined),
         workDescription: data.workDescription,
+        // Los registros de tiempo no cambian: siguen siendo de quien los creó
+        assignedToId: data.assignedToId,
+        departmentId: data.departmentId,
         // hoursSpent se calcula automáticamente
       },
       include: {
@@ -231,11 +239,45 @@ export class TasksService {
       throw new Error("Solo ADMIN puede eliminar tareas");
     }
 
-    await prisma.task.delete({
-      where: { id: taskId },
-    });
+    try {
+      await prisma.task.delete({
+        where: { id: taskId },
+      });
+    } catch (error) {
+      // P2003: la clave foránea impide borrar tareas con registros de tiempo
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2003"
+      ) {
+        throw new TaskHasTimeEntriesError();
+      }
+      throw error;
+    }
 
     return { message: "Tarea eliminada" };
+  }
+
+  private async assertAssignable(userId: number): Promise<void> {
+    const user = Number.isInteger(userId)
+      ? await prisma.user.findUnique({ where: { id: userId } })
+      : null;
+
+    if (!user) {
+      throw new Error("Usuario asignado no encontrado");
+    }
+    if (!user.isActive) {
+      throw new Error("El usuario asignado está inactivo");
+    }
+  }
+
+  private async assertDepartmentExists(departmentId: number): Promise<void> {
+    const department = Number.isInteger(departmentId)
+      ? await prisma.department.findUnique({ where: { id: departmentId } })
+      : null;
+
+    if (!department) {
+      throw new Error("Departamento no encontrado");
+    }
   }
 
   // ✅ NUEVO: Validar permisos por campo
@@ -256,7 +298,12 @@ export class TasksService {
     }
 
     // Campos que EMPLOYEE NO puede editar
-    const forbiddenFields = ["title", "description"];
+    const forbiddenFields = [
+      "title",
+      "description",
+      "assignedToId",
+      "departmentId",
+    ];
     const fieldsToEdit = Object.keys(data).filter(
       (key) => (data as any)[key] !== undefined
     );

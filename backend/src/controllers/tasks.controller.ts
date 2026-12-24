@@ -1,5 +1,12 @@
 import { Request, Response } from "express";
-import { tasksService } from "../services/tasks.service";
+import { TaskHasTimeEntriesError, tasksService } from "../services/tasks.service";
+
+// Errores de asignación provocados por los datos enviados
+const ASSIGNMENT_ERRORS = [
+    "Usuario asignado no encontrado",
+    "El usuario asignado está inactivo",
+    "Departamento no encontrado",
+];
 
 export class TasksController {
     async create(req: Request, res: Response) {
@@ -26,10 +33,7 @@ export class TasksController {
             });
             res.status(201).json(task);
         } catch (error: any) {
-            if (
-                error.message === "Usuario asignado no encontrado" ||
-                error.message === "Departamento no encontrado"
-            ) {
+            if (ASSIGNMENT_ERRORS.includes(error.message)) {
                 return res.status(400).json({ error: error.message });
             }
             res.status(500).json({ error: "Error al crear tarea" });
@@ -38,7 +42,15 @@ export class TasksController {
 
     async update(req: Request, res: Response) {
         const { id } = req.params;
-        const { title, description, status, startDate, workDescription } = req.body;
+        const {
+            title,
+            description,
+            status,
+            startDate,
+            workDescription,
+            assignedToId,
+            departmentId,
+        } = req.body;
 
         try {
             // ✅ Filtrar datos según rol
@@ -52,6 +64,8 @@ export class TasksController {
                     status,
                     startDate,
                     workDescription,
+                    assignedToId,
+                    departmentId,
                 };
             } else {
                 // EMPLOYEE solo puede editar estos campos
@@ -72,6 +86,9 @@ export class TasksController {
         } catch (error: any) {
             if (error.message === "Tarea no encontrada") {
                 return res.status(404).json({ error: error.message });
+            }
+            if (ASSIGNMENT_ERRORS.includes(error.message)) {
+                return res.status(400).json({ error: error.message });
             }
             if (
                 error.message === "No tienes permiso para editar esta tarea" ||
@@ -138,6 +155,9 @@ export class TasksController {
             }
             if (error.message === "Solo ADMIN puede eliminar tareas") {
                 return res.status(403).json({ error: error.message });
+            }
+            if (error instanceof TaskHasTimeEntriesError) {
+                return res.status(409).json({ error: error.message });
             }
             res.status(500).json({ error: "Error al eliminar tarea" });
         }
