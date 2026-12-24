@@ -34,6 +34,7 @@ import {
 import { MainLayout } from "../../components/layout/MainLayout";
 import { apiService } from "../../services/api.service";
 import { useAuth } from "../../auth/useAuth";
+import { formatDateOnly, getLocalToday } from "../../utils/date.utils";
 import type { Task, TimeEntry } from "../../types/task";
 
 export default function EditTask() {
@@ -51,7 +52,7 @@ export default function EditTask() {
 
   // Time entry data
   const [timeEntryForm, setTimeEntryForm] = useState({
-    date: new Date().toISOString().split("T")[0],
+    date: getLocalToday(),
     hoursWorked: "",
     description: "",
   });
@@ -212,7 +213,7 @@ export default function EditTask() {
 
       // Reset form
       setTimeEntryForm({
-        date: new Date().toISOString().split("T")[0],
+        date: getLocalToday(),
         hoursWorked: "",
         description: "",
       });
@@ -526,7 +527,7 @@ export default function EditTask() {
                 onClick={() => {
                   setEditingTimeEntry(null);
                   setTimeEntryForm({
-                    date: new Date().toISOString().split("T")[0],
+                    date: getLocalToday(),
                     hoursWorked: "",
                     description: "",
                   });
@@ -567,7 +568,7 @@ export default function EditTask() {
                     timeEntries.map((entry) => (
                       <TableRow key={entry.id}>
                         <TableCell>
-                          {new Date(entry.date).toLocaleDateString("en-US")}
+                          {formatDateOnly(entry.date)}
                         </TableCell>
                         {user?.role === "ADMIN" && (
                           <TableCell>
