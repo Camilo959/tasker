@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { authService } from "../services/auth.service";
+import { InvalidPasswordError } from "../utils/password.util";
 
 export class AuthController {
     async login(req: Request, res: Response) {
@@ -18,6 +19,29 @@ export class AuthController {
                 return res.status(401).json({ error: error.message });
             }
             res.status(500).json({ error: "Error interno del servidor" });
+        }
+    }
+
+    async changePassword(req: Request, res: Response) {
+        const { currentPassword, newPassword } = req.body ?? {};
+
+        if (typeof currentPassword !== "string" || !currentPassword || !newPassword) {
+            return res.status(400).json({ error: "Contraseña actual y nueva requeridas" });
+        }
+
+        try {
+            const session = await authService.changePassword(
+                req.user!.userId,
+                currentPassword,
+                newPassword
+            );
+            res.json(session);
+        } catch (error: any) {
+            // 400 y no 401: la sesión sigue siendo válida
+            if (error instanceof InvalidPasswordError) {
+                return res.status(400).json({ error: error.message });
+            }
+            res.status(500).json({ error: "Error al cambiar la contraseña" });
         }
     }
 

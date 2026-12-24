@@ -1,6 +1,8 @@
+import type { User } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
-import { comparePassword } from "../utils/hash.util";
+import { comparePassword, hashPassword } from "../utils/hash.util";
 import { generateToken } from "../utils/jwt.util";
+import { assertValidPassword, InvalidPasswordError } from "../utils/password.util";
 
 interface LoginDTO {
   email: string;
@@ -35,14 +37,48 @@ export class AuthService {
       throw new Error("Credenciales incorrectas");
     }
 
-    // Generar token
-    const token = generateToken({
-      userId: user.id,
-      role: user.role,
+    return this.createSession(user);
+  }
+
+  /** Cambia la contraseña propia, cierra las demás sesiones y devuelve una nueva. */
+  async changePassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: unknown
+  ): Promise<LoginResponse> {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user) {
+      throw new Error("Usuario no encontrado");
+    }
+    if (!(await comparePassword(currentPassword, user.password))) {
+      throw new InvalidPasswordError("La contraseña actual no es correcta");
+    }
+    assertValidPassword(newPassword);
+    if (newPassword === currentPassword) {
+      throw new InvalidPasswordError(
+        "La contraseña nueva debe ser distinta de la actual"
+      );
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        password: await hashPassword(newPassword),
+        tokenVersion: { increment: 1 },
+      },
     });
 
+    return this.createSession(updated);
+  }
+
+  private createSession(user: User): LoginResponse {
     return {
-      token,
+      token: generateToken({
+        userId: user.id,
+        role: user.role,
+        tokenVersion: user.tokenVersion,
+      }),
       user: {
         userId: user.id,
         name: user.name,
@@ -56,7 +92,7 @@ export class AuthService {
   async getActiveUser(userId: number) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, role: true, isActive: true },
+      select: { id: true, role: true, isActive: true, tokenVersion: true },
     });
 
     return user?.isActive ? user : null;

@@ -1,6 +1,7 @@
 // pages/Tasks.tsx - Material UI Version
 import { useState, useEffect } from "react";
 import {
+  Alert,
   Box,
   Container,
   Card,
@@ -58,6 +59,7 @@ export default function Tasks() {
   const [loading, setLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
 
   useEffect(() => {
@@ -103,7 +105,9 @@ export default function Tasks() {
       setSelectedTaskId(null);
       fetchTasks();
     } catch (error) {
-      console.error("Error deleting task:", error);
+      setDeleteError(
+        error instanceof Error ? error.message : "Error al eliminar la tarea"
+      );
     }
   };
 
@@ -443,6 +447,7 @@ export default function Tasks() {
                               size="small"
                               onClick={() => {
                                 setSelectedTaskId(task.id);
+                                setDeleteError("");
                                 setDeleteDialogOpen(true);
                               }}
                               title="Eliminar"
@@ -495,6 +500,11 @@ export default function Tasks() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
               Esta acción no se puede deshacer.
             </Typography>
+            {deleteError && (
+              <Alert severity="error" sx={{ mb: 3 }}>
+                {deleteError}
+              </Alert>
+            )}
             <Stack direction="row" spacing={2} justifyContent="flex-end">
               <Button onClick={() => setDeleteDialogOpen(false)}>Cancelar</Button>
               <Button

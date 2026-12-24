@@ -23,11 +23,15 @@ import {
 } from "@mui/icons-material";
 import { MainLayout } from "../../components/layout/MainLayout";
 import { apiService } from "../../services/api.service";
+import { useAuth } from "../../auth/useAuth";
 import type { User } from "../../types/user";
+import { ResetPasswordDialog } from "./ResetPasswordDialog";
 
 export default function EditUser() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
+  const isOwnAccount = currentUser?.id === Number(id);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -39,6 +43,8 @@ export default function EditUser() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
   const [pendingActiveState, setPendingActiveState] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -227,7 +233,51 @@ export default function EditUser() {
             </Stack>
           </Box>
         </Paper>
+
+        <Paper sx={{ p: 4, borderRadius: 3, mt: 3 }}>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={2}
+            justifyContent="space-between"
+            alignItems={{ sm: "center" }}
+          >
+            <Box>
+              <Typography variant="h6" fontWeight="bold">
+                Password
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {isOwnAccount
+                  ? "Change your own password in Settings"
+                  : "Set a new password if the user cannot log in"}
+              </Typography>
+            </Box>
+            <Button
+              variant="outlined"
+              onClick={() =>
+                isOwnAccount ? navigate("/settings") : setResetOpen(true)
+              }
+            >
+              {isOwnAccount ? "Go to Settings" : "Reset password"}
+            </Button>
+          </Stack>
+          {resetDone && (
+            <Alert severity="success" sx={{ mt: 2 }}>
+              Password reset
+            </Alert>
+          )}
+        </Paper>
       </Container>
+      {resetOpen && (
+        <ResetPasswordDialog
+          userId={Number(id)}
+          userName={formData.name}
+          onClose={() => setResetOpen(false)}
+          onDone={() => {
+            setResetOpen(false);
+            setResetDone(true);
+          }}
+        />
+      )}
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>
           {pendingActiveState ? "Activate User" : "Deactivate User"}

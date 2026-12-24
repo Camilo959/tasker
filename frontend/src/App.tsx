@@ -17,6 +17,7 @@ const Users = lazy(() => import("./pages/users/Users"));
 const CreateUser = lazy(() => import("./pages/users/CreateUser"));
 const EditUser = lazy(() => import("./pages/users/EditUser"));
 const Reports = lazy(() => import("./pages/reports/Reports"));
+const Settings = lazy(() => import("./pages/settings/Settings"));
 
 const Loader = () => (
   <Box
@@ -125,6 +126,7 @@ function App() {
         />
         {/* ✅ Nueva ruta de reportes */}
         <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 
 
         <Route path="/" element={<Navigate to="/home" replace />} />

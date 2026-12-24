@@ -28,6 +28,10 @@ api.interceptors.response.use(
       // Redirige al login
       window.location.href = "/login";
     }
+    // Muestra el mensaje de la API en lugar del genérico de axios
+    if (typeof error.response?.data?.error === "string") {
+      error.message = error.response.data.error;
+    }
     return Promise.reject(error);
   }
 );

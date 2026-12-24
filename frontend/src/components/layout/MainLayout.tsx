@@ -264,9 +264,6 @@ export const MainLayout = ({ children }: MainLayoutProps) => {
                 transformOrigin={{ horizontal: "right", vertical: "top" }}
                 anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
               >
-                <MenuItem onClick={() => { handleMenuClose(); navigate("/profile"); }}>
-                  Profile
-                </MenuItem>
                 <MenuItem onClick={() => { handleMenuClose(); navigate("/settings"); }}>
                   Settings
                 </MenuItem>

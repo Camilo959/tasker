@@ -22,6 +22,10 @@ import {
 } from "@mui/icons-material";
 import { MainLayout } from "../../components/layout/MainLayout";
 import { apiService } from "../../services/api.service";
+import {
+  PASSWORD_HELPER_TEXT,
+  validateNewPassword,
+} from "../../utils/password.utils";
 
 export default function CreateUser() {
   const navigate = useNavigate();
@@ -48,8 +52,9 @@ export default function CreateUser() {
     setError("");
 
     // Validación
-    if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters");
+    const problem = validateNewPassword(formData.password);
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -128,7 +133,7 @@ export default function CreateUser() {
                 onChange={handleChange}
                 required
                 placeholder="••••••••"
-                helperText="Minimum 6 characters"
+                helperText={PASSWORD_HELPER_TEXT}
                 InputProps={{
                   endAdornment: (
                     <InputAdornment position="end">

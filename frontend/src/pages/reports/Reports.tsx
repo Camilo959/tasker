@@ -28,6 +28,8 @@ import {
   TrendingUp as TrendingUpIcon,
   People as PeopleIcon,
   Business as BusinessIcon,
+  Person as PersonIcon,
+  DateRange as DateRangeIcon,
 } from "@mui/icons-material";
 import { reportsService } from "../../services/reports.service";
 import { excelUtils } from "../../utils/excel.utils";
@@ -39,6 +41,8 @@ import type {
   TimeReportByDepartment,
 } from "../../types/report";
 import { MainLayout } from "../../components/layout/MainLayout";
+import { DateRangeReportTab } from "./DateRangeReportTab";
+import { UserReportTab } from "./UserReportTab";
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -79,12 +83,10 @@ export default function Reports() {
   const [departmentsReport, setDepartmentsReport] = useState<
     TimeReportByDepartment[]
   >([]);
-  // const [userReport, setUserReport] = useState<TimeReportByUser | null>(null);
 
   // Filtros de fecha
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  // const [selectedUserId, setSelectedUserId] = useState("");
 
   useEffect(() => {
       const loadInitialData = async () => {
@@ -167,33 +169,6 @@ export default function Reports() {
       setLoading(false);
     }
   };
-/*
-  const loadUserReport = async () => {
-    if (!selectedUserId) {
-      setError("Selecciona un usuario");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await reportsService.getUserReport(
-        Number(selectedUserId),
-        startDate,
-        endDate
-      );
-      setUserReport(data);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Error loading user report");
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-*/
   const handleExportExecutiveSummary = () => {
     if (executiveSummary) {
       excelUtils.exportExecutiveSummary(executiveSummary);
@@ -211,13 +186,6 @@ export default function Reports() {
       excelUtils.exportDepartmentsReport(departmentsReport);
     }
   };
-/*
-  const handleExportUserReport = () => {
-    if (userReport) {
-      excelUtils.exportUserReport(userReport);
-    }
-  };
-*/
   return (
     <MainLayout>
       <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -245,6 +213,7 @@ export default function Reports() {
           >
             <Tab
               label="Dashboard"
+              value={0}
               icon={<TrendingUpIcon />}
               iconPosition="start"
             />
@@ -252,6 +221,7 @@ export default function Reports() {
             {isAdmin && (
               <Tab
                 label="General Report"
+                value={1}
                 icon={<PeopleIcon />}
                 iconPosition="start"
               />
@@ -260,10 +230,25 @@ export default function Reports() {
             {isAdmin && (
               <Tab
                 label="Departments"
+                value={2}
                 icon={<BusinessIcon />}
                 iconPosition="start"
               />
             )}
+
+            <Tab
+              label={isAdmin ? "By User" : "My Report"}
+              value={3}
+              icon={<PersonIcon />}
+              iconPosition="start"
+            />
+
+            <Tab
+              label="Date Range"
+              value={4}
+              icon={<DateRangeIcon />}
+              iconPosition="start"
+            />
           </Tabs>
         </Box>
 
@@ -577,6 +562,16 @@ export default function Reports() {
             ) : null}
           </TabPanel>
         )}
+
+        {/* Tab 3: User Report (EMPLOYEE only sees their own) */}
+        <TabPanel value={tabValue} index={3}>
+          <UserReportTab />
+        </TabPanel>
+
+        {/* Tab 4: Date Range Report */}
+        <TabPanel value={tabValue} index={4}>
+          <DateRangeReportTab />
+        </TabPanel>
       </Container>
     </MainLayout>
   );

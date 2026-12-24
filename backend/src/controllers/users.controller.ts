@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { usersService } from "../services/users.service";
+import { InvalidPasswordError } from "../utils/password.util";
 
 export class UsersController {
     async getAll(req: Request, res: Response) {
@@ -42,7 +43,10 @@ export class UsersController {
             });
             res.status(201).json(result);
         } catch (error: any) {
-            if (error.message === "Email ya registrado") {
+            if (
+                error instanceof InvalidPasswordError ||
+                error.message === "Email ya registrado"
+            ) {
                 return res.status(400).json({ error: error.message });
             }
             res.status(500).json({ error: "Error al crear usuario" });
@@ -69,6 +73,28 @@ export class UsersController {
                 return res.status(400).json({ error: error.message });
             }
             res.status(500).json({ error: "Error al actualizar usuario" });
+        }
+    }
+
+    async resetPassword(req: Request, res: Response) {
+        try {
+            const result = await usersService.resetPassword(
+                Number(req.params.id),
+                req.body?.password,
+                req.user!.userId
+            );
+            res.json(result);
+        } catch (error: any) {
+            if (error.message === "Usuario no encontrado") {
+                return res.status(404).json({ error: error.message });
+            }
+            if (
+                error instanceof InvalidPasswordError ||
+                error.message === "No puedes restablecer tu propia contraseña"
+            ) {
+                return res.status(400).json({ error: error.message });
+            }
+            res.status(500).json({ error: "Error al restablecer la contraseña" });
         }
     }
 }

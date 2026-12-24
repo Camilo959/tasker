@@ -1,6 +1,7 @@
 import { Role } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
 import { hashPassword } from "../utils/hash.util";
+import { assertValidPassword } from "../utils/password.util";
 
 interface CreateUserDTO {
   name: string;
@@ -32,6 +33,8 @@ export class UsersService {
 
   async createUser(data: CreateUserDTO) {
     const { name, email, password, role } = data;
+
+    assertValidPassword(password);
 
     // Verificar si el email ya existe
     const existingUser = await prisma.user.findUnique({
@@ -108,6 +111,34 @@ export class UsersService {
     });
 
     return user;
+  }
+
+  /** Restablece la contraseña de otro usuario y cierra sus sesiones. */
+  async resetPassword(
+    userId: number,
+    password: unknown,
+    requestingUserId: number
+  ) {
+    // La propia se cambia en /auth/password, que exige la contraseña actual
+    if (userId === requestingUserId) {
+      throw new Error("No puedes restablecer tu propia contraseña");
+    }
+    assertValidPassword(password);
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error("Usuario no encontrado");
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        password: await hashPassword(password),
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    return { message: "Contraseña restablecida" };
   }
 
   async getUserById(userId: number) {

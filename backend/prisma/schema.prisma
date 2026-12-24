@@ -20,6 +20,8 @@ model User {
   password  String
   role      Role
   isActive  Boolean  @default(true)
+  // 🔹 Al incrementarla dejan de valer los tokens emitidos antes
+  tokenVersion Int   @default(0)
   createdAt DateTime @default(now())
 
   // 🔹 Tareas asignadas al usuario
@@ -77,11 +79,11 @@ model TimeEntry {
 
   // 🔹 Referencia a la tarea
   taskId          Int
-  task            Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task            Task     @relation(fields: [taskId], references: [id], onDelete: Restrict)
 
   // 🔹 Quién registró el tiempo
   userId          Int
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   // 🔹 Detalles del registro de tiempo
   date            DateTime // Fecha en que se trabajó
