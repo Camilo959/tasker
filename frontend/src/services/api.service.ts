@@ -58,6 +58,18 @@ class APIService {
     return this.handleResponse<LoginResponse>(response, true);
   }
 
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<LoginResponse> {
+    const response = await fetch(`${this.baseURL}/auth/password`, {
+      method: "PATCH",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    return this.handleResponse<LoginResponse>(response);
+  }
+
   // ========= TASKS =========
 
   async getTasks(): Promise<Task[]> {
@@ -96,6 +108,8 @@ class APIService {
       status: string;
       startDate: string;
       workDescription: string;
+      assignedToId: number;
+      departmentId: number | null;
     }>
   ): Promise<Task> {
     const response = await fetch(`${this.baseURL}/tasks/${id}`, {
@@ -253,6 +267,18 @@ class APIService {
       body: JSON.stringify(data),
     });
     return this.handleResponse<User>(response);
+  }
+
+  async resetUserPassword(
+    id: number,
+    password: string
+  ): Promise<{ message: string }> {
+    const response = await fetch(`${this.baseURL}/users/${id}/password`, {
+      method: "PATCH",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ password }),
+    });
+    return this.handleResponse<{ message: string }>(response);
   }
 
   async deleteUser(id: number): Promise<{ message: string }> {
