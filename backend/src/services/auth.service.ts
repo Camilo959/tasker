@@ -1,14 +1,6 @@
-import { Role } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
-import { hashPassword, comparePassword } from "../utils/hash.util";
+import { comparePassword } from "../utils/hash.util";
 import { generateToken } from "../utils/jwt.util";
-
-interface RegisterDTO {
-  name: string;
-  email: string;
-  password: string;
-  role: Role;
-}
 
 interface LoginDTO {
   email: string;
@@ -26,34 +18,6 @@ interface LoginResponse {
 }
 
 export class AuthService {
-  async register(data: RegisterDTO) {
-    const { name, email, password, role } = data;
-
-    // Verificar si el email ya existe
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingUser) {
-      throw new Error("Email ya registrado");
-    }
-
-    // Hashear contraseña
-    const hashedPassword = await hashPassword(password);
-
-    // Crear usuario
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        role,
-      },
-    });
-
-    return { message: "Usuario creado", userId: user.id };
-  }
-
   async login(data: LoginDTO): Promise<LoginResponse> {
     const { email, password } = data;
 
@@ -61,14 +25,14 @@ export class AuthService {
     const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.isActive) {
-      throw new Error("Usuario no encontrado o inactivo");
+      throw new Error("Credenciales incorrectas");
     }
 
     // Verificar contraseña
     const isPasswordValid = await comparePassword(password, user.password);
 
     if (!isPasswordValid) {
-      throw new Error("Contraseña incorrecta");
+      throw new Error("Credenciales incorrectas");
     }
 
     // Generar token
@@ -86,6 +50,16 @@ export class AuthService {
         role: user.role,
       },
     };
+  }
+
+  /** Devuelve el usuario solo si existe y está activo. */
+  async getActiveUser(userId: number) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true, isActive: true },
+    });
+
+    return user?.isActive ? user : null;
   }
 
   async getProfile(userId: number) {

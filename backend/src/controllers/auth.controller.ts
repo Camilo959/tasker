@@ -2,30 +2,6 @@ import { Request, Response } from "express";
 import { authService } from "../services/auth.service";
 
 export class AuthController {
-    async register(req: Request, res: Response) {
-        const { name, email, password, role } = req.body;
-
-        // Validación
-        if (!name || !email || !password || !role) {
-            return res.status(400).json({ error: "Faltan datos requeridos" });
-        }
-
-        try {
-            const result = await authService.register({
-                name,
-                email,
-                password,
-                role,
-            });
-            res.status(201).json(result);
-        } catch (error: any) {
-            if (error.message === "Email ya registrado") {
-                return res.status(400).json({ error: error.message });
-            }
-            res.status(500).json({ error: "Error interno del servidor" });
-        }
-    }
-
     async login(req: Request, res: Response) {
         const { email, password } = req.body;
 
@@ -38,10 +14,7 @@ export class AuthController {
             const result = await authService.login({ email, password });
             res.json(result);
         } catch (error: any) {
-            if (
-                error.message === "Usuario no encontrado o inactivo" ||
-                error.message === "Contraseña incorrecta"
-            ) {
+            if (error.message === "Credenciales incorrectas") {
                 return res.status(401).json({ error: error.message });
             }
             res.status(500).json({ error: "Error interno del servidor" });

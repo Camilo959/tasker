@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { env } from "./config/env.config";
 import authRoutes from "./routes/auth.routes";
 import usersRoutes from "./routes/users.routes";
 import departmentsRoutes from "./routes/departments.routes";
@@ -8,6 +9,9 @@ import reportsRoutes from "./routes/reports.routes";
 
 const app = express();
 
+// Necesario para obtener la IP real del cliente detrás de un proxy
+app.set("trust proxy", env.trustProxy);
+
 // Middlewares globales
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -15,7 +19,7 @@ app.use(express.urlencoded({ extended: true }));
 // Configuración CORS
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    origin: env.frontendUrl,
     credentials: true,
   })
 );

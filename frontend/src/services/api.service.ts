@@ -7,10 +7,11 @@ import type {
 } from "../types/task";
 import type { LoginResponse } from "../types/auth";
 import type { User } from "../types/user";
+import { API_URL } from "../config/env";
 import { getGlobalLogout } from "../auth/authBridge";
 
 class APIService {
-  private baseURL = "http://localhost:3000";
+  private baseURL = API_URL;
 
   // ========= HELPERS =========
 

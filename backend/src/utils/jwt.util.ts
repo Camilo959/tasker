@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { env } from "../config/env.config";
 
 interface TokenPayload {
   userId: number;
@@ -8,14 +9,15 @@ interface TokenPayload {
 export const generateToken = (payload: TokenPayload): string => {
   return jwt.sign(
     payload,
-    process.env.JWT_SECRET || "supersecret",
-    { expiresIn: "1h" }
+    env.jwtSecret,
+    { algorithm: "HS256", expiresIn: "1h" }
   );
 };
 
 export const verifyToken = (token: string): TokenPayload => {
   return jwt.verify(
     token,
-    process.env.JWT_SECRET || "supersecret"
+    env.jwtSecret,
+    { algorithms: ["HS256"] }
   ) as TokenPayload;
 };

@@ -1,9 +1,10 @@
 // api/axios.ts
 import axios from "axios";
+import { API_URL } from "../config/env";
 import { getGlobalLogout } from "../auth/authBridge";
 
 const api = axios.create({
-  baseURL: "http://localhost:3000",
+  baseURL: API_URL,
 });
 
 // Interceptor de request: agrega el token

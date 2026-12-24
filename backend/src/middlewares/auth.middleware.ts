@@ -1,24 +1,32 @@
 import { Request, Response, NextFunction } from "express";
+import { authService } from "../services/auth.service";
 import { verifyToken } from "../utils/jwt.util";
 
-export const authMiddleware = (
+export const authMiddleware = async (
     req: Request,
     res: Response,
     next: NextFunction
 ) => {
-    const authHeader = req.headers.authorization;
+    const [scheme, token] = req.headers.authorization?.split(" ") ?? [];
 
-    if (!authHeader) {
+    if (scheme !== "Bearer" || !token) {
         return res.status(401).json({ error: "Token requerido" });
     }
 
-    const token = authHeader.split(" ")[1]; // Bearer TOKEN
-
+    let userId: number;
     try {
-        const payload = verifyToken(token);
-        req.user = payload;
-        next();
+        userId = verifyToken(token).userId;
     } catch {
         return res.status(401).json({ error: "Token inválido" });
     }
+
+    // El rol y el estado se leen de la base de datos, no del token, para que
+    // desactivar a un usuario o cambiar su rol tenga efecto inmediato.
+    const user = await authService.getActiveUser(userId);
+    if (!user) {
+        return res.status(401).json({ error: "Usuario no encontrado o inactivo" });
+    }
+
+    req.user = { userId: user.id, role: user.role };
+    next();
 };
