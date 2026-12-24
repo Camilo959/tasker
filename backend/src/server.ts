@@ -1,15 +1,10 @@
-import dotenv from "dotenv";
 import app from "./app";
 import { prisma } from "./config/db.config";
+import { env } from "./config/env.config";
 
-// Cargar variables de entorno
-dotenv.config();
-
-const PORT = process.env.PORT || 3000;
-
-const server = app.listen(PORT, () => {
-  console.log(`🚀 Servidor corriendo en puerto ${PORT}`);
-  console.log(`🌍 Entorno: ${process.env.NODE_ENV || "development"}`);
+const server = app.listen(env.port, () => {
+  console.log(`🚀 Servidor corriendo en puerto ${env.port}`);
+  console.log(`🌍 Entorno: ${env.nodeEnv}`);
 });
 
 // Manejo de cierre graceful
