@@ -35,7 +35,9 @@ import { MainLayout } from "../../components/layout/MainLayout";
 import { apiService } from "../../services/api.service";
 import { useAuth } from "../../auth/useAuth";
 import { formatDateOnly, getLocalToday } from "../../utils/date.utils";
+import type { Department } from "../../types/department";
 import type { Task, TimeEntry } from "../../types/task";
+import type { User } from "../../types/user";
 
 export default function EditTask() {
   const { id } = useParams();
@@ -48,6 +50,8 @@ export default function EditTask() {
     description: "",
     status: "PENDING",
     workDescription: "",
+    assignedToId: "",
+    departmentId: "",
   });
 
   // Time entry data
@@ -60,6 +64,8 @@ export default function EditTask() {
   // State
   const [taskInfo, setTaskInfo] = useState<Task | null>(null);
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -82,6 +88,8 @@ export default function EditTask() {
           description: task.description || "",
           status: task.status,
           workDescription: task.workDescription || "",
+          assignedToId: String(task.assignedToId),
+          departmentId: task.departmentId ? String(task.departmentId) : "",
         });
 
         if (user?.role === "ADMIN" || task.assignedTo.id === user?.id) {
@@ -103,6 +111,17 @@ export default function EditTask() {
   useEffect(() => {
     fetchTask();
   }, [fetchTask]);
+
+  // Solo ADMIN puede reasignar
+  useEffect(() => {
+    if (user?.role !== "ADMIN") return;
+    Promise.all([apiService.getUsers(), apiService.getDepartments()])
+      .then(([usersData, departmentsData]) => {
+        setUsers(usersData);
+        setDepartments(departmentsData);
+      })
+      .catch(() => setError("Error loading users and departments"));
+  }, [user?.role]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -137,6 +156,8 @@ export default function EditTask() {
       status: string;
       startDate: string;
       workDescription: string;
+      assignedToId: number;
+      departmentId: number | null;
     }>;
 
     const updateData: UpdateTaskData = {};
@@ -147,6 +168,10 @@ export default function EditTask() {
       updateData.description = formData.description.trim();
       updateData.status = formData.status;
       updateData.workDescription = formData.workDescription.trim();
+      updateData.assignedToId = Number(formData.assignedToId);
+      updateData.departmentId = formData.departmentId
+        ? Number(formData.departmentId)
+        : null;
     } else {
       // EMPLOYEE can only edit certain fields
       updateData.status = formData.status;
@@ -263,6 +288,15 @@ export default function EditTask() {
   // ✅ El usuario asignado DEBE poder ver y editar time entries
   // ✅ ADMIN puede ver/editar time entries de cualquier tarea
   const canEditTimeEntries = user?.role === "ADMIN" || isTaskAssignedToUser;
+
+  // El responsable y el departamento actuales aparecen siempre, aunque el
+  // usuario esté inactivo o las listas aún no hayan cargado.
+  const assignableUsers = users.filter(
+    (u) => u.isActive && u.id !== taskInfo?.assignedToId
+  );
+  const otherDepartments = departments.filter(
+    (d) => d.id !== taskInfo?.departmentId
+  );
 
   if (initialLoading) {
     return (
@@ -418,6 +452,51 @@ export default function EditTask() {
                   },
                 }}
               />
+
+              {!isEmployee && taskInfo && (
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={3}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Assigned To"
+                    name="assignedToId"
+                    value={formData.assignedToId}
+                    onChange={handleChange}
+                    helperText="Logged hours stay with whoever logged them"
+                  >
+                    <MenuItem value={String(taskInfo.assignedToId)}>
+                      {taskInfo.assignedTo.name}
+                    </MenuItem>
+                    {assignableUsers.map((u) => (
+                      <MenuItem key={u.id} value={String(u.id)}>
+                        {u.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Department"
+                    name="departmentId"
+                    value={formData.departmentId}
+                    onChange={handleChange}
+                  >
+                    <MenuItem value="">
+                      <em>No department</em>
+                    </MenuItem>
+                    {taskInfo.department && (
+                      <MenuItem value={String(taskInfo.department.id)}>
+                        {taskInfo.department.name}
+                      </MenuItem>
+                    )}
+                    {otherDepartments.map((d) => (
+                      <MenuItem key={d.id} value={String(d.id)}>
+                        {d.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Stack>
+              )}
 
               {/* Status Field */}
               <TextField
