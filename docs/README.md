@@ -6,3 +6,9 @@
 - [Variables de entorno](fase-1/variables-de-entorno.md)
 - [Administrador inicial](fase-1/administrador-inicial.md)
 - [Dependencias](fase-1/dependencias.md)
+
+## Fase 2: horas y fechas
+
+- [Atribución de horas](fase-2/atribucion-de-horas.md)
+- [Fechas](fase-2/fechas.md)
+- [Pruebas](fase-2/pruebas.md)
