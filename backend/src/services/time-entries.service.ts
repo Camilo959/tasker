@@ -1,4 +1,5 @@
 import { prisma } from "../config/db.config";
+import { buildDateFilter } from "../utils/date.util";
 
 interface CreateTimeEntryDTO {
   taskId: number;
@@ -37,7 +38,7 @@ export class TimeEntriesService {
     }
 
     // Validar que hoursWorked sea positivo
-    if (data.hoursWorked <= 0) {
+    if (!(data.hoursWorked > 0)) {
       throw new Error("Las horas trabajadas deben ser mayor a 0");
     }
     // ✅ AGREGAR AQUÍ: Validar límite de 12 horas por día
@@ -48,7 +49,7 @@ export class TimeEntriesService {
       data: {
         taskId: data.taskId,
         userId,
-        date: new Date(data.date),
+        date: data.date,
         hoursWorked: data.hoursWorked,
         description: data.description || null,
       },
@@ -73,21 +74,11 @@ export class TimeEntriesService {
     newHours: number,
     excludeEntryId?: number
   ): Promise<void> {
-    // Normalizar la fecha para comparar solo día (ignorar horas/minutos)
-    const startOfDay = new Date(date);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(date);
-    endOfDay.setHours(23, 59, 59, 999);
-
     // Obtener todos los time entries del usuario en ese día
     const existingEntries = await prisma.timeEntry.findMany({
       where: {
         userId,
-        date: {
-          gte: startOfDay,
-          lte: endOfDay,
-        },
+        date: buildDateFilter(date, date),
         // Excluir el entry que se está editando (si aplica)
         ...(excludeEntryId && { id: { not: excludeEntryId } }),
       },
@@ -188,7 +179,7 @@ export class TimeEntriesService {
     }
 
     // Validar horas si se proporciona
-    if (data.hoursWorked !== undefined && data.hoursWorked <= 0) {
+    if (data.hoursWorked !== undefined && !(data.hoursWorked > 0)) {
       throw new Error("Las horas trabajadas deben ser mayor a 0");
     }
 

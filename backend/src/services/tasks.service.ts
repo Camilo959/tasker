@@ -97,13 +97,17 @@ export class TasksService {
       delete data.hoursSpent;
     }
 
+    // La fecha de inicio se fija la primera vez que la tarea deja de estar pendiente
+    const isStarting =
+      !task.startDate && data.status !== undefined && data.status !== "PENDING";
+
     const updated = await prisma.task.update({
       where: { id: taskId },
       data: {
         title: data.title,
         description: data.description,
         status: data.status,
-        startDate: data.startDate,
+        startDate: data.startDate ?? (isStarting ? new Date() : undefined),
         workDescription: data.workDescription,
         // hoursSpent se calcula automáticamente
       },

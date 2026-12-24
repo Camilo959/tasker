@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { timeEntriesService } from "../services/time-entries.service";
+import { InvalidDateError, parseDateOnly } from "../utils/date.util";
 
 export class TimeEntriesController {
   /**
@@ -19,7 +20,7 @@ export class TimeEntriesController {
       const timeEntry = await timeEntriesService.createTimeEntry(
         {
           taskId,
-          date: new Date(date),
+          date: parseDateOnly(date, "date"),
           hoursWorked: Number(hoursWorked),
           description,
         },
@@ -34,7 +35,10 @@ export class TimeEntriesController {
       if (error.message === "Solo puedes registrar tiempo en tus propias tareas") {
         return res.status(403).json({ error: error.message });
       }
-      if (error.message.includes("horas trabajadas")) {
+      if (
+        error instanceof InvalidDateError ||
+        error.message.includes("horas trabajadas")
+      ) {
         return res.status(400).json({ error: error.message });
       }
       // ✅ AGREGAR: Manejo específico para límite diario
@@ -95,8 +99,8 @@ export class TimeEntriesController {
       const timeEntry = await timeEntriesService.updateTimeEntry(
         Number(id),
         {
-          date: date ? new Date(date) : undefined,
-          hoursWorked: hoursWorked ? Number(hoursWorked) : undefined,
+          date: date !== undefined ? parseDateOnly(date, "date") : undefined,
+          hoursWorked: hoursWorked !== undefined ? Number(hoursWorked) : undefined,
           description,
         },
         req.user!.userId,
@@ -110,7 +114,10 @@ export class TimeEntriesController {
       if (error.message === "Solo puedes editar tus propios registros de tiempo") {
         return res.status(403).json({ error: error.message });
       }
-      if (error.message.includes("horas trabajadas")) {
+      if (
+        error instanceof InvalidDateError ||
+        error.message.includes("horas trabajadas")
+      ) {
         return res.status(400).json({ error: error.message });
       }
       // ✅ AGREGAR: Manejo específico para límite diario

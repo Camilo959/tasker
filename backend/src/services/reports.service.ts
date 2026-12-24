@@ -1,4 +1,10 @@
 import { prisma } from "../config/db.config";
+import { addUtcDays, buildDateFilter, startOfUtcDay } from "../utils/date.util";
+
+const sumHours = (entries: Array<{ hoursWorked: number }>): number =>
+  entries.reduce((sum, entry) => sum + entry.hoursWorked, 0);
+
+const round2 = (value: number): number => parseFloat(value.toFixed(2));
 
 interface TimeReportByUser {
   userId: number;
@@ -81,24 +87,15 @@ export class ReportsService {
       throw new Error("Solo puedes ver tu propio reporte");
     }
 
-    // Buscar usuario con todas sus tareas y time entries
+    // Las horas se atribuyen a quien las registró (TimeEntry.userId), no al
+    // responsable de la tarea.
     const user = await prisma.user.findUnique({
       where: { id: userId },
       include: {
-        assignedTasks: {
-          include: {
-            timeEntries: {
-              where: {
-                ...(startDate && endDate && {
-                  date: {
-                    gte: startDate,
-                    lte: endDate,
-                  },
-                }),
-              },
-            },
-            department: true,
-          },
+        assignedTasks: { include: { department: true } },
+        timeEntries: {
+          where: { date: buildDateFilter(startDate, endDate) },
+          include: { task: { include: { department: true } } },
         },
       },
     });
@@ -108,47 +105,44 @@ export class ReportsService {
     }
 
     const tasks = user.assignedTasks;
+    const hoursByTask = new Map<number, number>();
+    // Tareas asignadas y, además, aquellas en las que registró horas
+    const reportedTasks = new Map(tasks.map((task) => [task.id, task]));
 
-    // Calcular total de horas desde time entries (no desde hoursSpent)
-    const totalHours = tasks.reduce((sum, task) => {
-      const taskHours = task.timeEntries.reduce(
-        (taskSum, entry) => taskSum + entry.hoursWorked,
-        0
+    for (const entry of user.timeEntries) {
+      hoursByTask.set(
+        entry.taskId,
+        (hoursByTask.get(entry.taskId) ?? 0) + entry.hoursWorked
       );
-      return sum + taskHours;
-    }, 0);
+      if (!reportedTasks.has(entry.taskId)) {
+        reportedTasks.set(entry.taskId, entry.task);
+      }
+    }
 
-    const completedTasks = tasks.filter((t) => t.status === "DONE").length;
-    const inProgressTasks = tasks.filter((t) => t.status === "IN_PROGRESS")
-      .length;
-    const pendingTasks = tasks.filter((t) => t.status === "PENDING").length;
+    // El promedio solo considera las tareas asignadas, igual que totalTasks
+    const assignedHours = tasks.reduce(
+      (sum, task) => sum + (hoursByTask.get(task.id) ?? 0),
+      0
+    );
 
     return {
       userId: user.id,
       userName: user.name,
       userEmail: user.email,
       totalTasks: tasks.length,
-      completedTasks,
-      inProgressTasks,
-      pendingTasks,
-      totalHours: parseFloat(totalHours.toFixed(2)),
+      completedTasks: tasks.filter((t) => t.status === "DONE").length,
+      inProgressTasks: tasks.filter((t) => t.status === "IN_PROGRESS").length,
+      pendingTasks: tasks.filter((t) => t.status === "PENDING").length,
+      totalHours: round2(sumHours(user.timeEntries)),
       averageHoursPerTask:
-        tasks.length > 0
-          ? parseFloat((totalHours / tasks.length).toFixed(2))
-          : 0,
-      taskDetails: tasks.map((task) => {
-        const taskHours = task.timeEntries.reduce(
-          (sum, entry) => sum + entry.hoursWorked,
-          0
-        );
-        return {
-          taskId: task.id,
-          title: task.title,
-          status: task.status,
-          hoursSpent: parseFloat(taskHours.toFixed(2)),
-          department: task.department?.name || null,
-        };
-      }),
+        tasks.length > 0 ? round2(assignedHours / tasks.length) : 0,
+      taskDetails: Array.from(reportedTasks.values()).map((task) => ({
+        taskId: task.id,
+        title: task.title,
+        status: task.status,
+        hoursSpent: round2(hoursByTask.get(task.id) ?? 0),
+        department: task.department?.name || null,
+      })),
     };
   }
 
@@ -167,19 +161,10 @@ export class ReportsService {
     const users = await prisma.user.findMany({
       where: { role: "EMPLOYEE" },
       include: {
-        assignedTasks: {
-          include: {
-            timeEntries: {
-              where: {
-                ...(startDate && endDate && {
-                  date: {
-                    gte: startDate,
-                    lte: endDate,
-                  },
-                }),
-              },
-            },
-          },
+        assignedTasks: { select: { status: true } },
+        timeEntries: {
+          where: { date: buildDateFilter(startDate, endDate) },
+          select: { hoursWorked: true },
         },
       },
     });
@@ -189,13 +174,7 @@ export class ReportsService {
 
     const employees = users.map((user) => {
       const tasks = user.assignedTasks;
-      const userHours = tasks.reduce((sum, task) => {
-        const taskHours = task.timeEntries.reduce(
-          (taskSum, entry) => taskSum + entry.hoursWorked,
-          0
-        );
-        return sum + taskHours;
-      }, 0);
+      const userHours = sumHours(user.timeEntries);
 
       totalHours += userHours;
       totalTasks += tasks.length;
@@ -206,7 +185,7 @@ export class ReportsService {
         userEmail: user.email,
         totalTasks: tasks.length,
         completedTasks: tasks.filter((t) => t.status === "DONE").length,
-        totalHours: parseFloat(userHours.toFixed(2)),
+        totalHours: round2(userHours),
       };
     });
 
@@ -239,14 +218,7 @@ export class ReportsService {
         tasks: {
           include: {
             timeEntries: {
-              where: {
-                ...(startDate && endDate && {
-                  date: {
-                    gte: startDate,
-                    lte: endDate,
-                  },
-                }),
-              },
+              where: { date: buildDateFilter(startDate, endDate) },
             },
             assignedTo: true,
           },
@@ -298,10 +270,7 @@ export class ReportsService {
   ): Promise<TimeReportByDateRange> {
     // Buscar time entries en el rango de fechas
     const where: any = {
-      date: {
-        gte: startDate,
-        lte: endDate,
-      },
+      date: buildDateFilter(startDate, endDate),
     };
 
     // EMPLOYEE solo ve sus propias entries
@@ -402,31 +371,32 @@ export class ReportsService {
     }
 
     // Últimos 30 días
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const lastMonth = { gte: addUtcDays(startOfUtcDay(new Date()), -30) };
 
     const [
       totalUsers,
       totalTasks,
       completedTasks,
       totalDepartments,
-      recentEntries,
+      allHours,
+      employeeHours,
     ] = await Promise.all([
       prisma.user.count({ where: { role: "EMPLOYEE" } }),
       prisma.task.count(),
       prisma.task.count({ where: { status: "DONE" } }),
       prisma.department.count(),
-      prisma.timeEntry.findMany({
-        where: {
-          date: { gte: thirtyDaysAgo },
-        },
+      prisma.timeEntry.aggregate({
+        where: { date: lastMonth },
+        _sum: { hoursWorked: true },
+      }),
+      prisma.timeEntry.aggregate({
+        where: { date: lastMonth, user: { role: "EMPLOYEE" } },
+        _sum: { hoursWorked: true },
       }),
     ]);
 
-    const totalHoursLastMonth = recentEntries.reduce(
-      (sum, entry) => sum + entry.hoursWorked,
-      0
-    );
+    const totalHoursLastMonth = allHours._sum.hoursWorked ?? 0;
+    const employeeHoursLastMonth = employeeHours._sum.hoursWorked ?? 0;
 
     return {
       totalEmployees: totalUsers,
@@ -441,7 +411,7 @@ export class ReportsService {
       totalHoursLastMonth: parseFloat(totalHoursLastMonth.toFixed(2)),
       averageHoursPerEmployee:
         totalUsers > 0
-          ? parseFloat((totalHoursLastMonth / totalUsers).toFixed(2))
+          ? parseFloat((employeeHoursLastMonth / totalUsers).toFixed(2))
           : 0,
     };
   }

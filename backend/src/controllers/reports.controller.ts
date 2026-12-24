@@ -1,5 +1,18 @@
 import { Request, Response } from "express";
 import { reportsService } from "../services/reports.service";
+import { InvalidDateError, parseDateOnly } from "../utils/date.util";
+
+/** Lee startDate y endDate (YYYY-MM-DD) de la query. Ambos son opcionales. */
+const parseDateRange = ({ startDate, endDate }: Request["query"]) => {
+  const range = {
+    startDate: startDate ? parseDateOnly(startDate, "startDate") : undefined,
+    endDate: endDate ? parseDateOnly(endDate, "endDate") : undefined,
+  };
+  if (range.startDate && range.endDate && range.startDate > range.endDate) {
+    throw new InvalidDateError("startDate no puede ser posterior a endDate");
+  }
+  return range;
+};
 
 export class ReportsController {
   /**
@@ -8,18 +21,21 @@ export class ReportsController {
    */
   async getTimeByUser(req: Request, res: Response) {
     const { userId } = req.params;
-    const { startDate, endDate } = req.query;
 
     try {
+      const { startDate, endDate } = parseDateRange(req.query);
       const report = await reportsService.getTimeReportByUser(
         Number(userId),
         req.user!.userId,
         req.user!.role,
-        startDate ? new Date(startDate as string) : undefined,
-        endDate ? new Date(endDate as string) : undefined
+        startDate,
+        endDate
       );
       res.json(report);
     } catch (error: any) {
+      if (error instanceof InvalidDateError) {
+        return res.status(400).json({ error: error.message });
+      }
       if (error.message === "Usuario no encontrado") {
         return res.status(404).json({ error: error.message });
       }
@@ -35,16 +51,18 @@ export class ReportsController {
    * Query params: startDate?, endDate? (formato: YYYY-MM-DD)
    */
   async getGeneralReport(req: Request, res: Response) {
-    const { startDate, endDate } = req.query;
-
     try {
+      const { startDate, endDate } = parseDateRange(req.query);
       const report = await reportsService.getGeneralTimeReport(
         req.user!.role,
-        startDate ? new Date(startDate as string) : undefined,
-        endDate ? new Date(endDate as string) : undefined
+        startDate,
+        endDate
       );
       res.json(report);
     } catch (error: any) {
+      if (error instanceof InvalidDateError) {
+        return res.status(400).json({ error: error.message });
+      }
       if (error.message === "Solo ADMIN puede ver reportes generales") {
         return res.status(403).json({ error: error.message });
       }
@@ -57,16 +75,18 @@ export class ReportsController {
    * Query params: startDate?, endDate? (formato: YYYY-MM-DD)
    */
   async getDepartmentsReport(req: Request, res: Response) {
-    const { startDate, endDate } = req.query;
-
     try {
+      const { startDate, endDate } = parseDateRange(req.query);
       const report = await reportsService.getTimeReportByDepartment(
         req.user!.role,
-        startDate ? new Date(startDate as string) : undefined,
-        endDate ? new Date(endDate as string) : undefined
+        startDate,
+        endDate
       );
       res.json(report);
     } catch (error: any) {
+      if (error instanceof InvalidDateError) {
+        return res.status(400).json({ error: error.message });
+      }
       if (error.message === "Solo ADMIN puede ver reportes por departamento") {
         return res.status(403).json({ error: error.message });
       }
@@ -90,14 +110,18 @@ export class ReportsController {
     }
 
     try {
+      parseDateRange(req.query);
       const report = await reportsService.getTimeReportByDateRange(
         req.user!.userId,
         req.user!.role,
-        new Date(startDate as string),
-        new Date(endDate as string)
+        parseDateOnly(startDate, "startDate"),
+        parseDateOnly(endDate, "endDate")
       );
       res.json(report);
     } catch (error: any) {
+      if (error instanceof InvalidDateError) {
+        return res.status(400).json({ error: error.message });
+      }
       res.status(500).json({ error: "Error al generar reporte por fechas" });
     }
   }
