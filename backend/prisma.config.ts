@@ -10,6 +10,7 @@ export default defineConfig({
     seed: "tsx src/scripts/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Las migraciones necesitan una conexión directa, sin pooler.
+    url: process.env["DIRECT_URL"] || process.env["DATABASE_URL"],
   },
 });

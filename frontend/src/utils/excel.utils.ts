@@ -1,6 +1,7 @@
 // utils/excel.utils.ts
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
+import { getLocalToday } from "./date.utils";
 import type {
   TimeReportByUser,
   GeneralTimeReport,
@@ -211,7 +212,6 @@ export const excelUtils = {
    * Obtener fecha actual en formato string
    */
   getDateString(): string {
-    const now = new Date();
-    return now.toISOString().split("T")[0];
+    return getLocalToday();
   },
 };
