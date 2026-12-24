@@ -7,6 +7,7 @@ Copia `backend/.env.example` como `backend/.env`. `src/config/env.config.ts` lee
 | Variable | Obligatoria | Valor por defecto | Uso |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | Sí | | Conexión a PostgreSQL |
+| `DIRECT_URL` | No | `DATABASE_URL` | Conexión directa para las migraciones ([detalle](../base-de-datos/neon.md)) |
 | `JWT_SECRET` | Sí | | Firma de los tokens |
 | `NODE_ENV` | No | `development` | Entorno |
 | `PORT` | No | `3000` | Puerto HTTP |
