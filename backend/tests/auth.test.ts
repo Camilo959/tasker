@@ -33,7 +33,7 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-const adminToken = () => `Bearer ${generateToken({ userId: 1, role: "ADMIN" })}`;
+const adminToken = () => `Bearer ${generateToken({ userId: 1, role: "ADMIN", tokenVersion: 0 })}`;
 
 describe("autenticación", () => {
   it("no expone el registro público", async () => {
@@ -52,17 +52,17 @@ describe("autenticación", () => {
   });
 
   it("permite a un ADMIN activo", async () => {
-    findUnique.mockResolvedValue({ id: 1, role: "ADMIN", isActive: true });
+    findUnique.mockResolvedValue({ id: 1, role: "ADMIN", isActive: true, tokenVersion: 0 });
     expect((await getUsers(adminToken())).status).toBe(200);
   });
 
   it("rechaza a un usuario desactivado aunque su token sea válido", async () => {
-    findUnique.mockResolvedValue({ id: 1, role: "ADMIN", isActive: false });
+    findUnique.mockResolvedValue({ id: 1, role: "ADMIN", isActive: false, tokenVersion: 0 });
     expect((await getUsers(adminToken())).status).toBe(401);
   });
 
   it("aplica el rol actual, no el del token", async () => {
-    findUnique.mockResolvedValue({ id: 1, role: "EMPLOYEE", isActive: true });
+    findUnique.mockResolvedValue({ id: 1, role: "EMPLOYEE", isActive: true, tokenVersion: 0 });
     expect((await getUsers(adminToken())).status).toBe(403);
   });
 

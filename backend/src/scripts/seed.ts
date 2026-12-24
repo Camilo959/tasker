@@ -1,7 +1,6 @@
 import { prisma } from "../config/db.config";
 import { hashPassword } from "../utils/hash.util";
-
-const MIN_PASSWORD_LENGTH = 12;
+import { assertValidPassword } from "../utils/password.util";
 
 /** Crea el administrador inicial. Si el email ya existe, no modifica nada. */
 const seedAdmin = async () => {
@@ -12,11 +11,7 @@ const seedAdmin = async () => {
   if (!email || !password) {
     throw new Error("Define ADMIN_EMAIL y ADMIN_PASSWORD para ejecutar el seed");
   }
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(
-      `ADMIN_PASSWORD debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres`
-    );
-  }
+  assertValidPassword(password);
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {

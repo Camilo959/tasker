@@ -10,5 +10,6 @@ router.get("/", authMiddleware, isAdmin, usersController.getAll);
 router.get("/:id", authMiddleware, isAdmin, usersController.getById);
 router.post("/", authMiddleware, isAdmin, usersController.create);
 router.patch("/:id", authMiddleware, isAdmin, usersController.update);
+router.patch("/:id/password", authMiddleware, isAdmin, usersController.resetPassword);
 
 export default router;
