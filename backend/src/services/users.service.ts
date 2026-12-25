@@ -1,4 +1,4 @@
-import { Role } from "../../generated/prisma";
+import { Prisma, Role } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
 import { AppError } from "../errors/app-error";
 import { hashPassword } from "../utils/hash.util";
@@ -94,24 +94,50 @@ export class UsersService {
     }
 
     // Actualizar usuario
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        name,
-        email,
-        role,
-        isActive,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-      },
-    });
+    return await prisma.$transaction(async (tx) => {
+      if (role === "EMPLOYEE" || isActive === false) {
+        await this.assertNotLastAdmin(tx, userId);
+      }
 
-    return user;
+      return await tx.user.update({
+        where: { id: userId },
+        data: {
+          name,
+          email,
+          role,
+          isActive,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+    });
+  }
+
+  /**
+   * Impide retirar al único administrador activo. FOR UPDATE bloquea a los
+   * administradores activos hasta que termina la transacción: si dos peticiones
+   * retiran a la vez a los dos últimos, la segunda espera a la primera y
+   * comprueba cuántos quedan. El orden evita bloqueos mutuos.
+   */
+  private async assertNotLastAdmin(
+    tx: Prisma.TransactionClient,
+    userId: number
+  ): Promise<void> {
+    const admins = await tx.$queryRaw<Array<{ id: number }>>`
+      SELECT "id" FROM "User"
+      WHERE "role" = 'ADMIN' AND "isActive"
+      ORDER BY "id"
+      FOR UPDATE
+    `;
+
+    if (admins.length === 1 && admins[0].id === userId) {
+      throw new AppError("LAST_ADMIN");
+    }
   }
 
   /** Restablece la contraseña de otro usuario y cierra sus sesiones. */
