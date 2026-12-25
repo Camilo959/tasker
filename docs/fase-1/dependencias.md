@@ -5,6 +5,7 @@
 | Paquete | Tipo | Uso |
 | --- | --- | --- |
 | `express-rate-limit` | Producción | Límite de intentos de login |
+| `zod` | Producción | [Validación de los datos de entrada](../fase-4/validacion-y-errores.md) |
 | `vitest` | Desarrollo | Pruebas |
 | `tsx` | Desarrollo | Ejecución del seed en TypeScript |
 

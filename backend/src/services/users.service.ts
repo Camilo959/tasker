@@ -1,5 +1,6 @@
-import { Role } from "../../generated/prisma";
+import { Prisma, Role } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 import { hashPassword } from "../utils/hash.util";
 import { assertValidPassword } from "../utils/password.util";
 
@@ -42,7 +43,7 @@ export class UsersService {
     });
 
     if (existingUser) {
-      throw new Error("Email ya registrado");
+      throw new AppError("EMAIL_IN_USE");
     }
 
     // Hashear contraseña
@@ -78,7 +79,7 @@ export class UsersService {
     });
 
     if (!existingUser) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     // Si se está actualizando el email, verificar que no exista
@@ -88,29 +89,55 @@ export class UsersService {
       });
 
       if (emailExists) {
-        throw new Error("Email ya está en uso");
+        throw new AppError("EMAIL_IN_USE");
       }
     }
 
     // Actualizar usuario
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        name,
-        email,
-        role,
-        isActive,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-      },
-    });
+    return await prisma.$transaction(async (tx) => {
+      if (role === "EMPLOYEE" || isActive === false) {
+        await this.assertNotLastAdmin(tx, userId);
+      }
 
-    return user;
+      return await tx.user.update({
+        where: { id: userId },
+        data: {
+          name,
+          email,
+          role,
+          isActive,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+    });
+  }
+
+  /**
+   * Impide retirar al único administrador activo. FOR UPDATE bloquea a los
+   * administradores activos hasta que termina la transacción: si dos peticiones
+   * retiran a la vez a los dos últimos, la segunda espera a la primera y
+   * comprueba cuántos quedan. El orden evita bloqueos mutuos.
+   */
+  private async assertNotLastAdmin(
+    tx: Prisma.TransactionClient,
+    userId: number
+  ): Promise<void> {
+    const admins = await tx.$queryRaw<Array<{ id: number }>>`
+      SELECT "id" FROM "User"
+      WHERE "role" = 'ADMIN' AND "isActive"
+      ORDER BY "id"
+      FOR UPDATE
+    `;
+
+    if (admins.length === 1 && admins[0].id === userId) {
+      throw new AppError("LAST_ADMIN");
+    }
   }
 
   /** Restablece la contraseña de otro usuario y cierra sus sesiones. */
@@ -121,13 +148,13 @@ export class UsersService {
   ) {
     // La propia se cambia en /auth/password, que exige la contraseña actual
     if (userId === requestingUserId) {
-      throw new Error("No puedes restablecer tu propia contraseña");
+      throw new AppError("OWN_PASSWORD_RESET");
     }
     assertValidPassword(password);
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     await prisma.user.update({
@@ -155,7 +182,7 @@ export class UsersService {
     });
 
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     return user;

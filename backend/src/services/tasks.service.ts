@@ -1,21 +1,22 @@
 import { Prisma, TaskStatus } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 
 interface CreateTaskDTO {
   title: string;
-  description?: string;
+  description?: string | null;
   assignedToId: number;
   requestedById: number;
-  departmentId?: number;
+  departmentId?: number | null;
 }
 
 interface UpdateTaskDTO {
   title?: string;
-  description?: string;
+  description?: string | null;
   status?: TaskStatus;
   startDate?: Date;
   hoursSpent?: number;
-  workDescription?: string;
+  workDescription?: string | null;
   assignedToId?: number;
   departmentId?: number | null;
 }
@@ -27,12 +28,6 @@ interface TaskFilters {
   toDate?: Date;
   userRole: string;
   userId: number;
-}
-
-export class TaskHasTimeEntriesError extends Error {
-  constructor() {
-    super("No se puede eliminar una tarea con horas registradas");
-  }
 }
 
 export class TasksService {
@@ -78,7 +73,7 @@ export class TasksService {
     });
 
     if (!task) {
-      throw new Error("Tarea no encontrada");
+      throw new AppError("TASK_NOT_FOUND");
     }
 
     // ✅ Validar permisos
@@ -207,12 +202,12 @@ export class TasksService {
     });
 
     if (!task) {
-      throw new Error("Tarea no encontrada");
+      throw new AppError("TASK_NOT_FOUND");
     }
 
     // Employee solo puede ver sus tareas
     if (userRole === "EMPLOYEE" && task.assignedToId !== userId) {
-      throw new Error("No tienes permiso para ver esta tarea");
+      throw new AppError("TASK_VIEW_FORBIDDEN");
     }
 
     // ✅ Calcular hoursSpent desde timeEntries
@@ -231,12 +226,12 @@ export class TasksService {
     });
 
     if (!task) {
-      throw new Error("Tarea no encontrada");
+      throw new AppError("TASK_NOT_FOUND");
     }
 
     // Solo ADMIN puede eliminar tareas
     if (userRole !== "ADMIN") {
-      throw new Error("Solo ADMIN puede eliminar tareas");
+      throw new AppError("ADMIN_ONLY");
     }
 
     try {
@@ -249,7 +244,7 @@ export class TasksService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2003"
       ) {
-        throw new TaskHasTimeEntriesError();
+        throw new AppError("TASK_HAS_TIME_ENTRIES");
       }
       throw error;
     }
@@ -263,10 +258,10 @@ export class TasksService {
       : null;
 
     if (!user) {
-      throw new Error("Usuario asignado no encontrado");
+      throw new AppError("ASSIGNEE_NOT_FOUND");
     }
     if (!user.isActive) {
-      throw new Error("El usuario asignado está inactivo");
+      throw new AppError("ASSIGNEE_INACTIVE");
     }
   }
 
@@ -276,7 +271,7 @@ export class TasksService {
       : null;
 
     if (!department) {
-      throw new Error("Departamento no encontrado");
+      throw new AppError("TASK_DEPARTMENT_NOT_FOUND");
     }
   }
 
@@ -294,7 +289,7 @@ export class TasksService {
 
     // EMPLOYEE solo de sus tareas asignadas
     if (userRole === "EMPLOYEE" && userId !== taskAssignedToId) {
-      throw new Error("No tienes permiso para editar esta tarea");
+      throw new AppError("TASK_EDIT_FORBIDDEN");
     }
 
     // Campos que EMPLOYEE NO puede editar
@@ -310,7 +305,7 @@ export class TasksService {
 
     for (const field of fieldsToEdit) {
       if (forbiddenFields.includes(field)) {
-        throw new Error(`No puedes editar el campo '${field}' como EMPLOYEE`);
+        throw new AppError("TASK_FIELD_FORBIDDEN", { field });
       }
     }
   }

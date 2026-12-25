@@ -10,10 +10,7 @@ const { prisma } = vi.hoisted(() => ({
 vi.mock("../src/config/db.config", () => ({ prisma }));
 
 import { Prisma } from "../generated/prisma";
-import {
-  TaskHasTimeEntriesError,
-  tasksService,
-} from "../src/services/tasks.service";
+import { tasksService } from "../src/services/tasks.service";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -70,7 +67,8 @@ it("no elimina una tarea con horas registradas", async () => {
       clientVersion: "test",
     })
   );
-  await expect(tasksService.deleteTask(10, 1, "ADMIN")).rejects.toBeInstanceOf(
-    TaskHasTimeEntriesError
-  );
+  await expect(tasksService.deleteTask(10, 1, "ADMIN")).rejects.toMatchObject({
+    status: 409,
+    code: "TASK_HAS_TIME_ENTRIES",
+  });
 });

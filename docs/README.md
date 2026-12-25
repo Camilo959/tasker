@@ -20,6 +20,11 @@
 - [Pantallas de reportes](fase-3/reportes.md)
 - [Migración](fase-3/migracion.md)
 
+## Fase 4: validación, rendimiento e idiomas
+
+- [Administradores activos](fase-4/administradores.md)
+- [Validación y errores de la API](fase-4/validacion-y-errores.md)
+
 ## Base de datos
 
 - [Neon](base-de-datos/neon.md)

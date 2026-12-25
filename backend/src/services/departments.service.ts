@@ -1,4 +1,5 @@
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 
 interface CreateDepartmentDTO {
   name: string;
@@ -34,7 +35,7 @@ export class DepartmentsService {
     });
 
     if (!department) {
-      throw new Error("Departamento no encontrado");
+      throw new AppError("DEPARTMENT_NOT_FOUND");
     }
 
     return department;
@@ -49,7 +50,7 @@ export class DepartmentsService {
     });
 
     if (existingDepartment) {
-      throw new Error("Nombre de departamento ya existe");
+      throw new AppError("DEPARTMENT_NAME_IN_USE");
     }
 
     return await prisma.department.create({
@@ -66,7 +67,7 @@ export class DepartmentsService {
     });
 
     if (!existingDepartment) {
-      throw new Error("Departamento no encontrado");
+      throw new AppError("DEPARTMENT_NOT_FOUND");
     }
 
     // Verificar si el nuevo nombre ya está en uso
@@ -76,7 +77,7 @@ export class DepartmentsService {
       });
 
       if (nameExists) {
-        throw new Error("Nombre de departamento ya existe");
+        throw new AppError("DEPARTMENT_NAME_IN_USE");
       }
     }
 
@@ -98,14 +99,12 @@ export class DepartmentsService {
     });
 
     if (!existingDepartment) {
-      throw new Error("Departamento no encontrado");
+      throw new AppError("DEPARTMENT_NOT_FOUND");
     }
 
     // Verificar si tiene tareas asociadas
     if (existingDepartment._count.tasks > 0) {
-      throw new Error(
-        "No se puede eliminar un departamento con tareas asociadas"
-      );
+      throw new AppError("DEPARTMENT_HAS_TASKS");
     }
 
     await prisma.department.delete({

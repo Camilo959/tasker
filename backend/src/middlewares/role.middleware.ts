@@ -1,15 +1,16 @@
 import { Request, Response, NextFunction } from "express";
+import { AppError } from "../errors/app-error";
 
 export const isAdmin = (req: Request, res: Response, next: NextFunction) => {
     if (req.user?.role !== "ADMIN") {
-        return res.status(403).json({ error: "Acceso denegado: solo ADMIN" });
+        throw new AppError("ADMIN_ONLY");
     }
     next();
 };
 
 export const isEmployee = (req: Request, res: Response, next: NextFunction) => {
     if (req.user?.role !== "EMPLOYEE") {
-        return res.status(403).json({ error: "Acceso denegado: solo EMPLOYEE" });
+        throw new AppError("EMPLOYEE_ONLY");
     }
     next();
 };
@@ -21,7 +22,7 @@ export const isAdminOrEmployee = (
     next: NextFunction
 ) => {
     if (req.user?.role !== "ADMIN" && req.user?.role !== "EMPLOYEE") {
-        return res.status(403).json({ error: "Acceso denegado" });
+        throw new AppError("FORBIDDEN");
     }
     next();
 };

@@ -1,4 +1,5 @@
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 import { addUtcDays, buildDateFilter, startOfUtcDay } from "../utils/date.util";
 
 const sumHours = (entries: Array<{ hoursWorked: number }>): number =>
@@ -84,7 +85,7 @@ export class ReportsService {
   ): Promise<TimeReportByUser> {
     // EMPLOYEE solo puede ver su propio reporte
     if (requestingUserRole === "EMPLOYEE" && userId !== requestingUserId) {
-      throw new Error("Solo puedes ver tu propio reporte");
+      throw new AppError("REPORT_FORBIDDEN");
     }
 
     // Las horas se atribuyen a quien las registró (TimeEntry.userId), no al
@@ -101,7 +102,7 @@ export class ReportsService {
     });
 
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     const tasks = user.assignedTasks;
@@ -155,7 +156,7 @@ export class ReportsService {
     endDate?: Date
   ): Promise<GeneralTimeReport> {
     if (userRole !== "ADMIN") {
-      throw new Error("Solo ADMIN puede ver reportes generales");
+      throw new AppError("ADMIN_ONLY");
     }
 
     const users = await prisma.user.findMany({
@@ -210,7 +211,7 @@ export class ReportsService {
     endDate?: Date
   ): Promise<TimeReportByDepartment[]> {
     if (userRole !== "ADMIN") {
-      throw new Error("Solo ADMIN puede ver reportes por departamento");
+      throw new AppError("ADMIN_ONLY");
     }
 
     const departments = await prisma.department.findMany({
@@ -367,7 +368,7 @@ export class ReportsService {
    */
   async getExecutiveSummary(userRole: string) {
     if (userRole !== "ADMIN") {
-      throw new Error("Solo ADMIN puede ver el resumen ejecutivo");
+      throw new AppError("ADMIN_ONLY");
     }
 
     // Últimos 30 días
