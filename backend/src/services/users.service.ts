@@ -1,5 +1,6 @@
 import { Role } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 import { hashPassword } from "../utils/hash.util";
 import { assertValidPassword } from "../utils/password.util";
 
@@ -42,7 +43,7 @@ export class UsersService {
     });
 
     if (existingUser) {
-      throw new Error("Email ya registrado");
+      throw new AppError("EMAIL_IN_USE");
     }
 
     // Hashear contraseña
@@ -78,7 +79,7 @@ export class UsersService {
     });
 
     if (!existingUser) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     // Si se está actualizando el email, verificar que no exista
@@ -88,7 +89,7 @@ export class UsersService {
       });
 
       if (emailExists) {
-        throw new Error("Email ya está en uso");
+        throw new AppError("EMAIL_IN_USE");
       }
     }
 
@@ -121,13 +122,13 @@ export class UsersService {
   ) {
     // La propia se cambia en /auth/password, que exige la contraseña actual
     if (userId === requestingUserId) {
-      throw new Error("No puedes restablecer tu propia contraseña");
+      throw new AppError("OWN_PASSWORD_RESET");
     }
     assertValidPassword(password);
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     await prisma.user.update({
@@ -155,7 +156,7 @@ export class UsersService {
     });
 
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     return user;

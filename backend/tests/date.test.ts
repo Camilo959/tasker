@@ -13,7 +13,7 @@ describe("parseDateOnly", () => {
     expect(day("2026-03-10").toISOString()).toBe("2026-03-10T00:00:00.000Z");
   });
 
-  it.each(["2026-02-30", "2026-13-01", "10/03/2026", "", undefined, 20260310])(
+  it.each(["2026-02-30", "2026-13-01", "0000-01-01", "10/03/2026", "", undefined, 20260310])(
     "rechaza %s",
     (value) => {
       expect(() => parseDateOnly(value, "date")).toThrow(InvalidDateError);

@@ -72,7 +72,10 @@ describe("autenticación", () => {
     for (let i = 0; i < 10; i++) {
       const res = await post("/auth/login", credentials);
       expect(res.status).toBe(401);
-      expect(await res.json()).toEqual({ error: "Credenciales incorrectas" });
+      expect(await res.json()).toEqual({
+        error: "Credenciales incorrectas",
+        code: "INVALID_CREDENTIALS",
+      });
     }
     expect((await post("/auth/login", credentials)).status).toBe(429);
   });

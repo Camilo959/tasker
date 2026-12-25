@@ -1,8 +1,9 @@
 import type { User } from "../../generated/prisma";
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 import { comparePassword, hashPassword } from "../utils/hash.util";
 import { generateToken } from "../utils/jwt.util";
-import { assertValidPassword, InvalidPasswordError } from "../utils/password.util";
+import { assertValidPassword } from "../utils/password.util";
 
 interface LoginDTO {
   email: string;
@@ -27,14 +28,14 @@ export class AuthService {
     const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.isActive) {
-      throw new Error("Credenciales incorrectas");
+      throw new AppError("INVALID_CREDENTIALS");
     }
 
     // Verificar contraseña
     const isPasswordValid = await comparePassword(password, user.password);
 
     if (!isPasswordValid) {
-      throw new Error("Credenciales incorrectas");
+      throw new AppError("INVALID_CREDENTIALS");
     }
 
     return this.createSession(user);
@@ -49,16 +50,14 @@ export class AuthService {
     const user = await prisma.user.findUnique({ where: { id: userId } });
 
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
     if (!(await comparePassword(currentPassword, user.password))) {
-      throw new InvalidPasswordError("La contraseña actual no es correcta");
+      throw new AppError("WRONG_CURRENT_PASSWORD");
     }
     assertValidPassword(newPassword);
     if (newPassword === currentPassword) {
-      throw new InvalidPasswordError(
-        "La contraseña nueva debe ser distinta de la actual"
-      );
+      throw new AppError("PASSWORD_UNCHANGED");
     }
 
     const updated = await prisma.user.update({
@@ -112,7 +111,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new Error("Usuario no encontrado");
+      throw new AppError("USER_NOT_FOUND");
     }
 
     return user;

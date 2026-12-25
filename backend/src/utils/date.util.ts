@@ -6,6 +6,10 @@
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** PostgreSQL no admite el año 0. */
+export const isStorableDate = (date: Date): boolean =>
+  date.getUTCFullYear() >= 1;
+
 export class InvalidDateError extends Error {}
 
 export interface DateFilter {
@@ -18,7 +22,9 @@ export const parseDateOnly = (value: unknown, field: string): Date => {
   if (typeof value === "string" && DATE_ONLY.test(value)) {
     const date = new Date(`${value}T00:00:00.000Z`);
     // Descarta días inexistentes, como 2026-02-30.
-    if (!Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)) {
+    const exists =
+      !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+    if (exists && isStorableDate(date)) {
       return date;
     }
   }

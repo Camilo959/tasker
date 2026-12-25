@@ -1,17 +1,20 @@
 import { prisma } from "../config/db.config";
+import { AppError } from "../errors/app-error";
 import { buildDateFilter } from "../utils/date.util";
+
+const MAX_DAILY_HOURS = 12;
 
 interface CreateTimeEntryDTO {
   taskId: number;
   date: Date;
   hoursWorked: number;
-  description?: string;
+  description?: string | null;
 }
 
 interface UpdateTimeEntryDTO {
   date?: Date;
   hoursWorked?: number;
-  description?: string;
+  description?: string | null;
 }
 
 export class TimeEntriesService {
@@ -29,17 +32,17 @@ export class TimeEntriesService {
     });
 
     if (!task) {
-      throw new Error("Tarea no encontrada");
+      throw new AppError("TASK_NOT_FOUND");
     }
 
     // EMPLOYEE solo puede registrar tiempo en sus tareas
     if (userRole === "EMPLOYEE" && task.assignedToId !== userId) {
-      throw new Error("Solo puedes registrar tiempo en tus propias tareas");
+      throw new AppError("TIME_ENTRY_CREATE_FORBIDDEN");
     }
 
     // Validar que hoursWorked sea positivo
     if (!(data.hoursWorked > 0)) {
-      throw new Error("Las horas trabajadas deben ser mayor a 0");
+      throw new AppError("INVALID_HOURS");
     }
     // ✅ AGREGAR AQUÍ: Validar límite de 12 horas por día
     await this.validateDailyHoursLimit(userId, data.date, data.hoursWorked);
@@ -94,11 +97,12 @@ export class TimeEntriesService {
     const totalHours = totalExistingHours + newHours;
 
     // Validar límite de 12 horas
-    if (totalHours > 12) {
-      throw new Error(
-        `Límite diario excedido. Ya tienes ${totalExistingHours.toFixed(1)}h registradas. ` +
-        `Intentas agregar ${newHours}h. Máximo permitido: 12h por día.`
-      );
+    if (totalHours > MAX_DAILY_HOURS) {
+      throw new AppError("DAILY_LIMIT_EXCEEDED", {
+        registered: totalExistingHours.toFixed(1),
+        requested: newHours,
+        max: MAX_DAILY_HOURS,
+      });
     }
   }
 
@@ -115,12 +119,12 @@ export class TimeEntriesService {
     });
 
     if (!task) {
-      throw new Error("Tarea no encontrada");
+      throw new AppError("TASK_NOT_FOUND");
     }
 
     // Verificar permisos: ADMIN ve todos, EMPLOYEE solo si es suya
     if (userId && userRole && userRole === "EMPLOYEE" && task.assignedToId !== userId) {
-      throw new Error("You can only view time entries for your tasks");
+      throw new AppError("TIME_ENTRY_VIEW_FORBIDDEN");
     }
 
     return await prisma.timeEntry.findMany({
@@ -170,17 +174,17 @@ export class TimeEntriesService {
     });
 
     if (!timeEntry) {
-      throw new Error("Registro de tiempo no encontrado");
+      throw new AppError("TIME_ENTRY_NOT_FOUND");
     }
 
     // EMPLOYEE solo puede editar sus propios registros
     if (userRole === "EMPLOYEE" && timeEntry.userId !== userId) {
-      throw new Error("Solo puedes editar tus propios registros de tiempo");
+      throw new AppError("TIME_ENTRY_EDIT_FORBIDDEN");
     }
 
     // Validar horas si se proporciona
     if (data.hoursWorked !== undefined && !(data.hoursWorked > 0)) {
-      throw new Error("Las horas trabajadas deben ser mayor a 0");
+      throw new AppError("INVALID_HOURS");
     }
 
     // ✅ AGREGAR AQUÍ: Validar límite si cambia fecha u horas
@@ -229,12 +233,12 @@ export class TimeEntriesService {
     });
 
     if (!timeEntry) {
-      throw new Error("Registro de tiempo no encontrado");
+      throw new AppError("TIME_ENTRY_NOT_FOUND");
     }
 
     // EMPLOYEE solo puede eliminar sus propios registros
     if (userRole === "EMPLOYEE" && timeEntry.userId !== userId) {
-      throw new Error("Solo puedes eliminar tus propios registros de tiempo");
+      throw new AppError("TIME_ENTRY_DELETE_FORBIDDEN");
     }
 
     const deleted = await prisma.timeEntry.delete({
