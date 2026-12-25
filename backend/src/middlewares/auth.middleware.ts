@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { AppError } from "../errors/app-error";
 import { authService } from "../services/auth.service";
 import { verifyToken } from "../utils/jwt.util";
 
@@ -10,26 +11,26 @@ export const authMiddleware = async (
     const [scheme, token] = req.headers.authorization?.split(" ") ?? [];
 
     if (scheme !== "Bearer" || !token) {
-        return res.status(401).json({ error: "Token requerido" });
+        throw new AppError("TOKEN_REQUIRED");
     }
 
     let payload: ReturnType<typeof verifyToken>;
     try {
         payload = verifyToken(token);
     } catch {
-        return res.status(401).json({ error: "Token inválido" });
+        throw new AppError("TOKEN_INVALID");
     }
 
     // El rol y el estado se leen de la base de datos, no del token, para que
     // desactivar a un usuario o cambiar su rol tenga efecto inmediato.
     const user = await authService.getActiveUser(payload.userId);
     if (!user) {
-        return res.status(401).json({ error: "Usuario no encontrado o inactivo" });
+        throw new AppError("USER_INACTIVE");
     }
 
     // Cambiar la contraseña invalida los tokens anteriores
     if (payload.tokenVersion !== user.tokenVersion) {
-        return res.status(401).json({ error: "Sesión caducada" });
+        throw new AppError("SESSION_EXPIRED");
     }
 
     req.user = { userId: user.id, role: user.role };

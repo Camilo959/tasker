@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { env } from "./config/env.config";
+import { errorHandler, notFoundHandler } from "./middlewares/error.middleware";
 import authRoutes from "./routes/auth.routes";
 import usersRoutes from "./routes/users.routes";
 import departmentsRoutes from "./routes/departments.routes";
@@ -37,8 +38,9 @@ app.get("/health", (req, res) => {
 });
 
 // Manejo de rutas no encontradas
-app.use((req, res) => {
-  res.status(404).json({ error: "Ruta no encontrada" });
-});
+app.use(notFoundHandler);
+
+// Respuesta de todos los errores: debe ser el último
+app.use(errorHandler);
 
 export default app;
